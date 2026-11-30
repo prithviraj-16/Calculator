@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JavaScript Calculator</title>
+<style>
+:root{--bg:#eef0f3;--body:#fff;--screen:#1d2430;--screen-t:#f4f6f8;--hist:#8b95a5;--key:#f3f5f8;--key-t:#1d2430;--op:#dfe6f2;--op-t:#1f4fa8;--eq:#1f4fa8;--eq-t:#fff;--clr:#fde4e1;--clr-t:#b3261e;--shadow:rgba(20,30,50,.15);
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#12151b;--body:#1b2029;--screen:#0c0f14;--screen-t:#f4f6f8;--hist:#7d8797;--key:#2a313d;--key-t:#e8ecf2;--op:#26354f;--op-t:#9db9f0;--eq:#4f84e0;--eq-t:#0c0f14;--clr:#4a2523;--clr-t:#ffb4ab;--shadow:rgba(0,0,0,.5)}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#12151b;--body:#1b2029;--screen:#0c0f14;--screen-t:#f4f6f8;--hist:#7d8797;--key:#2a313d;--key-t:#e8ecf2;--op:#26354f;--op-t:#9db9f0;--eq:#4f84e0;--eq-t:#0c0f14;--clr:#4a2523;--clr-t:#ffb4ab;--shadow:rgba(0,0,0,.5)}
+html,body{height:100%;margin:0}
+body{background:var(--bg);display:flex;align-items:center;justify-content:center;font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+.calc{width:min(340px,92vw);background:var(--body);border-radius:22px;padding:18px;box-shadow:0 20px 50px var(--shadow)}
+.screen{background:var(--screen);color:var(--screen-t);border-radius:14px;padding:14px 16px;text-align:right;margin-bottom:16px;min-height:78px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
+.hist{color:var(--hist);font-size:.9rem;min-height:1.2em;word-break:break-all}
+#display{font-size:2.2rem;font-weight:600;word-break:break-all;line-height:1.2;font-variant-numeric:tabular-nums}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+button{border:0;border-radius:12px;padding:0;height:56px;font:inherit;font-size:1.25rem;font-weight:500;background:var(--key);color:var(--key-t);cursor:pointer;transition:transform .08s}
+button:active{transform:scale(.94)}
+button:focus-visible{outline:3px solid var(--eq);outline-offset:2px}
+.op{background:var(--op);color:var(--op-t)}
+.eq{background:var(--eq);color:var(--eq-t)}
+.clr{background:var(--clr);color:var(--clr-t)}
+.span2{grid-column:span 2}
+@media (prefers-reduced-motion:reduce){button{transition:none}}
+</style>
+</head>
+<body>
+<main class="calc" aria-label="Calculator">
+  <div class="screen"><div class="hist" id="hist"></div><div id="display" aria-live="polite">0</div></div>
+  <div class="keys" id="keys">
+    <button class="clr span2" data-k="C">C</button>
+    <button class="op" data-k="⌫" aria-label="Backspace">⌫</button>
+    <button class="op" data-k="/">÷</button>
+    <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+    <button class="op" data-k="*">×</button>
+    <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+    <button class="op" data-k="-">−</button>
+    <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+    <button class="op" data-k="+">+</button>
+    <button class="span2" data-k="0">0</button>
+    <button data-k=".">.</button>
+    <button class="eq" data-k="=">=</button>
+  </div>
+</main>
+<script>
+const display = document.getElementById('display');
+const hist = document.getElementById('hist');
+const OPS = ['+', '-', '*', '/'];
+let expr = '';        // the expression stored in the display
+let justEvaluated = false;
+
+const pretty = s => s.replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−');
+function render() { display.textContent = expr === '' ? '0' : pretty(expr); }
+
+function lastNumber() { return expr.split(/[+\-*/]/).pop(); }
+
+function press(k) {
+  if (k === 'C') { expr = ''; hist.textContent = ''; justEvaluated = false; return render(); }
+  if (k === '⌫') { expr = expr.slice(0, -1); justEvaluated = false; return render(); }
+  if (k === '=') return calculate();
+
+  if (OPS.includes(k)) {
+    if (expr === '' ) { if (k === '-') expr = '-'; return render(); }
+    if (expr === '-') return;
+    // replace a trailing operator instead of stacking two
+    if (OPS.includes(expr.slice(-1))) expr = expr.slice(0, -1);
+    expr += k;
+    justEvaluated = false;
+    return render();
+  }
+
+  // digit or decimal point
+  if (justEvaluated) { expr = ''; hist.textContent = ''; justEvaluated = false; }
+  if (k === '.') {
+    if (lastNumber().includes('.')) return;
+    if (lastNumber() === '') expr += '0';
+  }
+  expr += k;
+  render();
+}
+
+function calculate() {
+  if (expr === '' || expr === '-') return;
+  let e = expr;
+  while (OPS.includes(e.slice(-1))) e = e.slice(0, -1);   // drop dangling operator
+  if (e === '') return;
+  if (/\/0(?![0-9.])/.test(e) || /\/0*\.?0*(?![0-9.])/.test(e) && /\/0+(\.0*)?($|[+\-*/])/.test(e)) {
+    hist.textContent = pretty(e) + ' =';
+    expr = ''; display.textContent = 'Cannot divide by 0';
+    return;
+  }
+  if (!/^[0-9+\-*/.]+$/.test(e)) return;                  // only safe characters
+  try {
+    const result = Function('"use strict"; return (' + e + ')')();
+    if (!isFinite(result)) throw new Error('bad');
+    hist.textContent = pretty(e) + ' =';
+    expr = String(parseFloat(result.toPrecision(12)));     // trim float noise (0.1+0.2)
+    justEvaluated = true;
+    render();
+  } catch (err) {
+    display.textContent = 'Error'; expr = '';
+  }
+}
+
+document.getElementById('keys').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (b) press(b.dataset.k);
+});
+document.addEventListener('keydown', ev => {
+  const k = ev.key;
+  if (/^[0-9.]$/.test(k) || OPS.includes(k)) press(k);
+  else if (k === 'Enter' || k === '=') { ev.preventDefault(); press('='); }
+  else if (k === 'Backspace') press('⌫');
+  else if (k === 'Escape' || k === 'Delete') press('C');
+});
+render();
+</script>
+</body>
+</html>
